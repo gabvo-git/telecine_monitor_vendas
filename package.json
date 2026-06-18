@@ -1,0 +1,16 @@
+{
+  "name": "telecine-monitor-vendas",
+  "version": "1.0.0",
+  "description": "Monitor de jornada de compra do Telecine",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.0",
+    "vitest": "^2.0.5"
+  }
+}
