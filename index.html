@@ -201,6 +201,18 @@ kbd { background: var(--bg); padding: 1px 4px; border-radius: 3px; font-size: 10
 .score-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
 .score-label { font-size: 10.5px; color: var(--ink3); margin-left: 3px; }
 
+/* score breakdown */
+.score-bd { display: flex; flex-direction: column; gap: 0; }
+.sb-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 10.5px; }
+.sb-base .sb-lbl { color: var(--ink3); }
+.sb-lbl { flex: 1; color: var(--ink2); line-height: 1.35; }
+.sb-delta { font-weight: 600; min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+.sb-delta.pos { color: var(--ok); }
+.sb-delta.neg { color: var(--er); }
+.sb-delta.cap { color: var(--wa); font-style: italic; }
+.sb-sep { height: 1px; background: var(--line); margin: 4px 0; }
+.sb-final .sb-lbl { font-weight: 600; color: var(--ink); }
+
 /* status column */
 .ch-status {
   padding: 14px 16px; border-left: 1px solid var(--line);
@@ -910,25 +922,31 @@ const utils = {
     return null;
   },
 
+  // Decompose health score into labeled factors for UI display
+  healthBreakdown(r) {
+    if (!r || r.status === 'checking' || r.status === 'idle') return null;
+    if (r.status === 'er') return { factors: [], uncapped: 0, raw: 0, capped: false, score: 0 };
+    const j = r.journey || {};
+    const factors = [];
+    const fp = ((j.friction || 3) - 1) * 10;
+    if (fp > 0) factors.push({ label: `Atrito ${this.frictionLabel(j.friction)} (${j.friction}/5)`, delta: -fp, type: 'neg' });
+    if (!j.priceVisible) factors.push({ label: 'Preço não visível sem ação', delta: -15, type: 'neg' });
+    if (j.requiresCEP) factors.push({ label: 'Exige CEP antes do preço', delta: -8, type: 'neg' });
+    const sp = j.stepsToCheckout > 4 ? (j.stepsToCheckout - 4) * 4 : 0;
+    if (sp > 0) factors.push({ label: `Excesso de passos (${j.stepsToCheckout} etapas)`, delta: -sp, type: 'neg' });
+    const cb = (j.ctaClarity - 3) * 3;
+    if (cb > 0) factors.push({ label: `CTA bem sinalizado (${j.ctaClarity}/5)`, delta: cb, type: 'pos' });
+    if (cb < 0) factors.push({ label: `CTA pouco claro (${j.ctaClarity}/5)`, delta: cb, type: 'neg' });
+    const uncapped = Math.round(100 + factors.reduce((s, f) => s + f.delta, 0));
+    const raw = Math.max(0, Math.min(100, uncapped));
+    const capped = r.status === 'wa' && raw > 70;
+    return { factors, uncapped, raw, capped, score: capped ? 70 : raw };
+  },
+
   // Health score (0-100) from journey dimensions
   healthScore(r) {
-    if (!r || r.status === 'checking' || r.status === 'idle') return null;
-    if (r.status === 'er') return 0;
-    const j = r.journey || {};
-    let score = 100;
-    // Friction penalty (0-40 points)
-    score -= ((j.friction || 3) - 1) * 10;
-    // Price visibility penalty
-    if (!j.priceVisible) score -= 15;
-    // CEP requirement penalty
-    if (j.requiresCEP) score -= 8;
-    // Steps penalty (over 4 steps starts to hurt)
-    if (j.stepsToCheckout > 4) score -= (j.stepsToCheckout - 4) * 4;
-    // CTA clarity bonus/penalty
-    score += (j.ctaClarity - 3) * 3;
-    // Status cap
-    if (r.status === 'wa') score = Math.min(score, 70);
-    return Math.max(0, Math.min(100, Math.round(score)));
+    const bd = this.healthBreakdown(r);
+    return bd ? bd.score : null;
   },
 
   healthClass(score) {
@@ -1066,13 +1084,35 @@ const render = {
       return `<div class="score-dots">${dots}<span class="score-label">${utils.frictionLabel(j.friction)}</span></div>`;
     })();
 
-    // Health score
+    // Health score + breakdown
+    const bd = utils.healthBreakdown(r);
+    const scoreColor = healthCls ? `var(--${healthCls === 'ok' ? 'ok' : healthCls === 'er' ? 'er' : 'wa'})` : 'var(--ink3)';
     const healthHTML = health === null ? `<span class="metric-val muted">—</span>` : `
       <div class="health-score">
         <div class="health-bar"><div class="health-fill ${healthCls}" style="width:${health}%"></div></div>
-        <span class="health-num ${healthCls === 'ok' ? 'price' : healthCls === 'er' ? 'price-hidden' : ''}" style="color:var(--${healthCls === 'ok' ? 'ok' : healthCls === 'er' ? 'er' : 'wa'})">${health}</span>
+        <span class="health-num" style="color:${scoreColor}">${health}</span>
       </div>
     `;
+    const topPenalties = bd?.factors?.filter(f => f.delta < 0).slice(0, 2).map(f => {
+      if (f.label.includes('Atrito')) return `atrito ${f.delta}`;
+      if (f.label.includes('visível')) return `preço ${f.delta}`;
+      if (f.label.includes('CEP')) return `CEP ${f.delta}`;
+      if (f.label.includes('passos')) return `passos ${f.delta}`;
+      if (f.label.includes('CTA')) return `CTA ${f.delta}`;
+      return `${f.delta}`;
+    }).join(' · ') || '';
+    const healthSub = checking ? '' : r.status === 'er' ? 'Produto indisponível'
+      : (topPenalties || (health >= 75 ? 'Jornada fluida' : 'Revisar barreiras'));
+    const bdHTML = (bd && health !== null && !checking) ? (() => {
+      if (r.status === 'er') return `<div class="score-bd"><div class="sb-row"><span class="sb-lbl" style="color:var(--er)">Canal com problema ou encerrado</span></div></div>`;
+      const displayFactors = bd.uncapped <= 100 ? bd.factors : bd.factors.filter(f => f.delta < 0);
+      const factorRows = displayFactors.map(f =>
+        `<div class="sb-row"><span class="sb-lbl">${f.label}</span><span class="sb-delta ${f.type}">${f.delta > 0 ? '+' : ''}${f.delta}</span></div>`
+      ).join('');
+      const noFactors = !displayFactors.length ? `<div class="sb-row"><span class="sb-lbl" style="color:var(--ok)">Sem penalizações</span></div>` : '';
+      const capRow = bd.capped ? `<div class="sb-row"><span class="sb-lbl">Cap status "⚠ Atenção"</span><span class="sb-delta cap">≤ 70</span></div>` : '';
+      return `<div class="score-bd"><div class="sb-row sb-base"><span class="sb-lbl">Base</span><span class="sb-delta">100</span></div>${factorRows}${noFactors}${capRow}<div class="sb-sep"></div><div class="sb-row sb-final"><span class="sb-lbl">Score final</span><span class="sb-delta" style="color:${scoreColor}">${bd.score}/100</span></div></div>`;
+    })() : '';
 
     // Verify button (disabled for skipped or scanning)
     const verifyBtn = skipped ? '' : `<button class="verify-btn" id="vb-${ch.id}" onclick="scan.runOne('${ch.id}')" ${state.scanning ? 'disabled' : ''}>↻ Verificar</button>`;
@@ -1097,6 +1137,10 @@ const render = {
           <div class="detail-val ${statusCls}">${r.rationale}</div>
         </div>
         <div class="detail-item">
+          <div class="detail-lbl">Justificativa do score</div>
+          ${bdHTML || '<span class="detail-val muted">—</span>'}
+        </div>
+        <div class="detail-item full">
           <div class="detail-lbl">Ação sugerida</div>
           <div class="detail-val">${r.recommendation || '—'}</div>
         </div>
@@ -1164,7 +1208,7 @@ const render = {
             <div class="metric">
               <div class="metric-lbl">Health score</div>
               ${healthHTML}
-              <div class="metric-sub">${checking ? '' : (health >= 75 ? 'Boa qualidade' : health >= 45 ? 'Precisa revisar' : 'Crítico')}</div>
+              <div class="metric-sub">${healthSub}</div>
             </div>
             <div class="metric">
               <div class="metric-lbl">Situação</div>
@@ -1295,7 +1339,7 @@ const scan = {
 CANAL: ${ch.name}
 URL DO BOTÃO DE COMPRA: ${ch.url}
 TIPO: ${ch.kindLabel}
-DATA DA ANÁLISE: abril de 2026
+DATA DA ANÁLISE: ${new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}
 
 Use web_search para coletar dados atuais sobre:
 (a) se a URL está ativa e funcional
@@ -1722,7 +1766,6 @@ const share = {
 ═══════════════════════════════════════════════════════════ */
 state.init();
 render.all();
-exp._setExports = exp._setExports || (function(){});
 ['btnXls','btnPdf','btnImg'].forEach(id => document.getElementById(id).disabled = false);
 </script>
 </body>
