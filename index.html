@@ -84,14 +84,27 @@ details[open] .chev{transform:rotate(90deg)}
 .jscore{font-size:11px;font-weight:800;padding:2px 9px;background:var(--card);border:1px solid var(--bd);border-radius:6px;white-space:nowrap}
 .jtext{font-size:12px;color:var(--tx2);line-height:1.6;white-space:pre-wrap}
 .jtext.ph{color:var(--tx3);font-style:italic}
-/* Score breakdown */
-.score-bd{margin-top:10px;padding:8px 10px;background:var(--card);border:1px solid var(--bd);border-radius:6px;display:flex;flex-direction:column;gap:1px}
-.sb-row{display:flex;align-items:center;gap:6px;padding:1.5px 0;font-size:10.5px}
-.sb-lbl{flex:1;color:var(--tx2);line-height:1.35}
-.sb-val{font-weight:700;font-variant-numeric:tabular-nums;min-width:32px;text-align:right}
-.sb-val.pos{color:var(--ok)}.sb-val.neg{color:var(--er)}.sb-val.neu{color:var(--tx3);font-style:italic}
-.sb-sep{height:1px;background:var(--bd);margin:3px 0}
-.sb-final .sb-lbl{font-weight:700;color:var(--tx)}.sb-final .sb-val{font-size:12px}
+/* Score breakdown (régua) */
+.score-bd{margin-top:10px;padding:9px 11px;background:var(--card);border:1px solid var(--bd);border-radius:6px;display:flex;flex-direction:column;gap:1px}
+.sb-cap{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--tx3);margin-bottom:5px}
+.sb-row{display:flex;align-items:flex-start;gap:8px;padding:2px 0;font-size:10.5px}
+.sb-lbl{flex:1;color:var(--tx);font-weight:600;line-height:1.3}
+.sb-note{display:block;font-size:9.5px;color:var(--tx3);font-weight:400;line-height:1.32;margin-top:1px}
+.sb-val{font-weight:700;font-variant-numeric:tabular-nums;min-width:40px;text-align:right}
+.sb-val.pos{color:var(--ok)}.sb-val.neg{color:var(--er)}.sb-val.neu{color:var(--tx2)}
+.sb-sep{height:1px;background:var(--bd);margin:4px 0}
+.sb-final .sb-lbl{font-weight:800;color:var(--tx)}.sb-final .sb-val{font-size:12px}
+/* Legenda da régua */
+.rubric-legend{background:var(--card);border:1px solid var(--bd);border-radius:10px;margin-bottom:14px;font-size:12px}
+.rubric-legend summary{padding:11px 14px;cursor:pointer;font-weight:700;color:var(--tx2);list-style:none;user-select:none}
+.rubric-legend summary::-webkit-details-marker{display:none}
+.rubric-legend summary:hover{color:var(--tx)}
+.rl-body{padding:0 14px 13px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.rl-item{background:var(--sec);border-radius:8px;padding:9px 11px}
+.rl-h{display:flex;justify-content:space-between;align-items:baseline;font-weight:700;font-size:11.5px;margin-bottom:3px;gap:8px}
+.rl-h .rl-pts{font-size:10px;color:var(--brand);font-weight:800;white-space:nowrap}
+.rl-d{font-size:10.5px;color:var(--tx3);line-height:1.4}
+.rl-bands{grid-column:1/-1;font-size:10.5px;color:var(--tx2);padding-top:8px;border-top:1px solid var(--bd);margin-top:2px;line-height:1.5}
 #statusbar{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--bd);z-index:60;box-shadow:0 -2px 10px rgba(0,0,0,.06)}
 .sbwrap{max-width:1280px;margin:0 auto;padding:10px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .sbdot{width:9px;height:9px;border-radius:50%;background:var(--tx3);flex-shrink:0}
@@ -160,6 +173,10 @@ details[open] .chev{transform:rotate(90deg)}
       <button class="fbtn" data-f="base" onclick="App.setFilter('base')">◷ Não varrido</button>
     </div>
   </div>
+  <details class="rubric-legend">
+    <summary>ⓘ Como o score é calculado — régua de 100 pontos</summary>
+    <div class="rl-body" id="rubricLegend"></div>
+  </details>
   <div id="channels"></div>
 </main>
 
@@ -404,92 +421,186 @@ REGRAS:
 • journeyBarriers: liste barreiras reais encontradas (ex: "exige CEP", "login antes do preço", "CPF") ou array vazio [].
 • status "ok" = preço claro + CTA direto. "warn" = preço parcial ou há barreiras. "error" = sem oferta visível.`;
 
-const promptQuality = (c, clean, offer, barriers) => `Especialista em CRO. Avalie a JORNADA DE COMPRA.
+const promptQuality = (c, clean, offer, barriers) => `Especialista em CRO. Pontue a JORNADA DE COMPRA pela RÉGUA abaixo.
 CANAL: ${c.name} (${c.kind}) — ${c.url}
 DATA: ${new Date().toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}
 OFERTA CONHECIDA: ${offer || 'n/d'}
 BARREIRAS JÁ DETECTADAS: ${barriers && barriers.length ? barriers.join(', ') : 'nenhuma identificada'}
 TEXTO (${clean.length} chars):
 ${clean}
+
+RÉGUA DE PONTUAÇÃO (0–100 = soma dos 6 critérios):
+• Transparência de preço (25): preço/condição visível sem login ou CEP.
+• Clareza do CTA (20): botão "Assinar/Contratar" direto e visível.
+• Baixo atrito (20): poucos passos, sem CEP/CPF/cobertura/login.
+• Diretividade do canal (15): Direto/Combo (D2C) pontuam alto; Operadora/ISP exigem cobertura ou plano (mais atrito, menos diretos); App Store sujeita a bloqueio; Agregador (Prime, Meli+) é intermediário.
+• Confiança & incentivos (10): trial grátis, selos de segurança, garantia.
+• Disponibilidade (10): canal com venda ativa (não bloqueado).
+BANDAS: 80+ excelência · 65–79 boa · 50–64 mediana · 35–49 fraca · <35 crítica.
+
 Responda SÓ JSON (sem markdown):
 {"stepsToCheckout":3,"ctaClarity":4,"friction":2,"qualityScore":72,
 "ctaJustification":"Nota 4/5 — [evidências reais do texto]. Resumo da conta: [síntese].",
 "frictionJustification":"Nota 2/5 — [barreiras e atrito reais]. Resumo da conta: [síntese].",
-"qualityJustification":"Score 72/100 — [6 critérios: transparência de preço, clareza CTA, nº de passos, barreiras, confiança, incentivos]. Resumo da conta: [conclusão]."}
+"qualityJustification":"Score 72/100 — cite os 6 critérios da régua com os pontos de cada (ex: Preço 20/25; CTA 16/20; ...). Resumo da conta: [banda + conclusão]."}
 COERÊNCIA OBRIGATÓRIA:
-• friction 1=sem barreira, 5=muitas barreiras severas. Se detectou CEP/login obrigatório, friction ≥ 3.
-• ctaClarity 5=botão proeminente e texto claro, 1=sem CTA visível.
-• qualityScore DEVE ser coerente com friction e ctaClarity:
-  – friction 4-5 implica score ≤ 60. friction 1 implica score ≥ 65.
-  – ctaClarity 1 implica score ≤ 55.
-• Cada justificativa: começa com "Nota X/5" ou "Score X/100", 4-6 frases com evidências REAIS do texto, termina com "Resumo da conta:".
-• NUNCA use memória ou dados externos — baseie-se SOMENTE no texto fornecido.`;
+• qualityScore = soma dos 6 critérios da régua (0–100).
+• friction 1=sem barreira, 5=muitas barreiras severas; CEP/login obrigatório ⇒ friction ≥ 3.
+• ctaClarity 5=botão proeminente e claro, 1=sem CTA visível.
+• friction 4-5 ⇒ score ≤ 60; friction 1 ⇒ score ≥ 65; ctaClarity 1 ⇒ score ≤ 55.
+• DIFERENCIE: dois canais NÃO devem ter a mesma nota se diferem em tipo, preço ou barreiras. Use a diretividade do tipo para separar D2C de operadora/agregador/loja.
+• Cada justificativa: começa com "Nota X/5" ou "Score X/100", 4-6 frases com evidências REAIS, termina com "Resumo da conta:".
+• Baseie-se SOMENTE no texto e nos dados do canal; NUNCA invente nem use memória.`;
 
-function localQuality(clean, prices){
-  let score=50, fric=3, cta=3, steps=3; const low = clean.toLowerCase();
-  if (prices.length) score+=12;
-  if (/assinar|assine|comprar|contratar/.test(low)){ cta+=1; score+=8; }
-  if (/grátis|gratis|teste|trial|7 dias/.test(low)) score+=6;
-  if (/cep|telefone|cpf/.test(low)){ fric+=1; score-=8; }
-  if (/login|entrar|conta/.test(low)) steps+=1;
-  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-  score=clamp(score,15,92); cta=clamp(cta,1,5); fric=clamp(fric,1,5); steps=clamp(steps,1,5);
-  return { stepsToCheckout:steps, ctaClarity:cta, friction:fric, qualityScore:score,
-    ctaJustification:`Nota ${cta}/5 — heurística local (nenhuma API respondeu). ${prices.length?'Indício de CTA de compra no texto.':'CTA não identificado.'} Resumo da conta: estimativa sem IA.`,
-    frictionJustification:`Nota ${fric}/5 — heurística local: ${/cep|cpf|telefone/.test(low)?'barreiras de cadastro detectadas.':'sem barreiras óbvias.'} Resumo da conta: estimativa sem IA.`,
-    qualityJustification:`Score ${score}/100 — heurística local sobre indícios de preço, CTA e barreiras. Resumo da conta: aproximado; clique em 🧪 Testar APIs.`, _local:true };
+/* ─── 10. RÉGUA DE PONTUAÇÃO (fonte única da verdade) ────────── */
+// 6 critérios ponderados que somam 100. Toda nota — da IA ou do fallback —
+// é decomposta e ancorada nesta régua, garantindo diferenciação por canal
+// mesmo quando a página não carrega (usa o que já se sabe do canal).
+const RUBRIC = [
+  { key:'price',    label:'Transparência de preço', max:25, desc:'Preço/condição visível sem login ou CEP' },
+  { key:'cta',      label:'Clareza do CTA',         max:20, desc:'Botão de assinar/contratar direto e visível' },
+  { key:'friction', label:'Baixo atrito',           max:20, desc:'Poucos passos, sem barreiras (CEP, CPF, cobertura)' },
+  { key:'direct',   label:'Diretividade do canal',  max:15, desc:'Venda direta (D2C) vs. intermediada por operadora/loja' },
+  { key:'trust',    label:'Confiança & incentivos', max:10, desc:'Trial grátis, selos de segurança, garantia' },
+  { key:'avail',    label:'Disponibilidade',        max:10, desc:'Canal com venda ativa (não bloqueado)' }
+];
+const RUBRIC_MAX = k => RUBRIC.find(r => r.key === k).max;
+// Bandas qualitativas da régua
+function scoreBand(s){ return s>=80?'jornada de excelência':s>=65?'jornada boa, com ajustes pontuais':s>=50?'jornada mediana, atritos relevantes':s>=35?'jornada fraca':'jornada crítica'; }
+// Perfil por TIPO de canal — prior aplicado mesmo quando a página não carrega.
+// É o que diferencia um D2C de uma operadora antes mesmo de ler a página.
+const KIND_PROFILE = {
+  'Direto':       { direct:15, fricBase:17, ctaBase:15, label:'venda direta (D2C)' },
+  'Combo':        { direct:13, fricBase:16, ctaBase:15, label:'combo D2C' },
+  'Varejo':       { direct:11, fricBase:15, ctaBase:13, label:'varejo / gift card' },
+  'Agregador':    { direct:9,  fricBase:14, ctaBase:13, label:'agregador (Prime, Meli+)' },
+  'App Store':    { direct:7,  fricBase:12, ctaBase:12, label:'loja de aplicativos' },
+  'App':          { direct:7,  fricBase:12, ctaBase:12, label:'app da operadora' },
+  'Smart TV':     { direct:6,  fricBase:11, ctaBase:11, label:'smart TV / device' },
+  'B2B':          { direct:6,  fricBase:11, ctaBase:10, label:'canal B2B' },
+  'Operadora':    { direct:5,  fricBase:8,  ctaBase:10, label:'operadora (exige cobertura/plano)' },
+  'ISP':          { direct:5,  fricBase:8,  ctaBase:10, label:'provedor regional (ISP)' },
+  'ISP regional': { direct:5,  fricBase:8,  ctaBase:10, label:'provedor regional (ISP)' },
+  'Banco':        { direct:5,  fricBase:9,  ctaBase:10, label:'banco' }
+};
+const DEFAULT_PROFILE = { direct:8, fricBase:12, ctaBase:11, label:'canal' };
+
+// Extrai sinais da página (ou da sua ausência) p/ alimentar a régua
+function pageSignals(c, col, prices){
+  const low = (col && col.ok ? col.html : '').toLowerCase();
+  return {
+    fetched:  !!(col && col.ok),
+    prices:   prices || [],
+    hasCTA:   /assinar|assine|comprar|contratar|adquira|quero (assinar|ser)/.test(low),
+    hasTrial: /gr[áa]tis|teste gr|trial|7 dias|degust|primeiro m[êe]s/.test(low),
+    barriers: [
+      /\bcep\b/.test(low) && 'CEP',
+      /\bcpf\b/.test(low) && 'CPF',
+      /(área|area|consulte|verifique).{0,20}cobertura|cobertura na sua/.test(low) && 'checar cobertura'
+    ].filter(Boolean)
+  };
 }
 
-/* ─── 10. SCORE COHERENCE & BREAKDOWN ───────────────────────── */
-// Garante que qualityScore não desvie >35 pts do score derivado das próprias métricas
-function validateScore(r) {
-  if (!r || r.qualityScore == null || r._local) return r;
-  const friction = Number(r.friction) || 3, cta = Number(r.ctaClarity) || 3, steps = Number(r.stepsToCheckout) || 3;
-  const derived = Math.max(15, Math.min(100,
-    100 - Math.max(0, (friction - 1)) * 10 + (cta - 3) * 3 - Math.max(0, (steps - 4)) * 4
-  ));
-  const diff = r.qualityScore - derived;
-  if (Math.abs(diff) > 35) return { ...r, qualityScore: Math.round(derived + Math.sign(diff) * 35) };
+// Aplica a régua: devolve nota 0–100, breakdown por critério e campos legados (1–5)
+function scoreJourney(c, sig){
+  sig = sig || {};
+  const prof = KIND_PROFILE[c.kind] || DEFAULT_PROFILE;
+  const barriers = sig.barriers || [];
+  const hasPriceLive = !!(sig.prices && sig.prices.length);
+  const hasBaseline  = !!(c.baseline && /R\$/.test(c.baseline));
+  const crit = {};
+
+  // 1 · Transparência de preço (25)
+  if (hasPriceLive)      crit.price = { earned:25, note:'preço lido ao vivo: '+sig.prices[0] };
+  else if (hasBaseline)  crit.price = { earned:15, note:'preço de referência conhecido ('+c.baseline.split('·')[0].trim()+'), não confirmado ao vivo' };
+  else if (prof.direct<=5) crit.price = { earned:8, note:'operadora/ISP costuma exigir CEP ou login antes de mostrar preço' };
+  else                   crit.price = { earned:7, note:'nenhum preço visível na jornada' };
+
+  // 2 · Clareza do CTA (20)
+  if (sig.hasCTA) crit.cta = { earned:Math.min(20, prof.ctaBase+5), note:'CTA de compra identificado no texto' };
+  else            crit.cta = { earned:prof.ctaBase, note:'CTA estimado pelo tipo de canal ('+prof.label+')' };
+
+  // 3 · Baixo atrito (20) — parte do baseline do tipo e penaliza barreiras detectadas
+  let fr = prof.fricBase; const fn = [];
+  if (barriers.length){ fr -= Math.min(12, barriers.length*4); fn.push('barreiras: '+barriers.join(', ')); }
+  else if (sig.fetched){ fr += 2; fn.push('sem barreiras óbvias na página'); }
+  else fn.push('atrito típico de '+prof.label);
+  crit.friction = { earned:Math.max(0,Math.min(20,fr)), note:fn.join(' · ') };
+
+  // 4 · Diretividade do canal (15)
+  crit.direct = { earned:prof.direct, note:prof.label };
+
+  // 5 · Confiança & incentivos (10)
+  if (sig.hasTrial)        crit.trust = { earned:10, note:'trial/grátis detectado na página' };
+  else if (prof.direct>=13) crit.trust = { earned:6, note:'marca própria; incentivos comuns, não confirmados ao vivo' };
+  else                     crit.trust = { earned:4, note:'sem incentivo claro' };
+
+  // 6 · Disponibilidade (10)
+  if (c.blocked)                          crit.avail = { earned:0,  note:'venda bloqueada neste canal' };
+  else if (sig.fetched===false && !hasBaseline) crit.avail = { earned:6,  note:'página inacessível; disponibilidade presumida' };
+  else                                    crit.avail = { earned:10, note:'canal com venda ativa' };
+
+  const score      = RUBRIC.reduce((s,r)=> s + crit[r.key].earned, 0);
+  const ctaClarity = Math.max(1, Math.min(5, Math.round(crit.cta.earned/20*5)));
+  const friction   = Math.max(1, Math.min(5, Math.round(1 + (20-crit.friction.earned)/20*4)));
+  const steps      = Math.max(1, Math.min(6, Math.round(2 + (15-crit.direct.earned)/15*4)));
+  const criteria   = RUBRIC.map(r=>({ key:r.key, label:r.label, max:r.max, earned:crit[r.key].earned, note:crit[r.key].note }));
+  return { score, crit, criteria, ctaClarity, friction, stepsToCheckout:steps };
+}
+
+// Justificativas que percorrem a régua, critério a critério (fallback sem IA)
+function rubricToResult(rb){
+  const ln = k => rb.crit[k].earned+'/'+RUBRIC_MAX(k);
+  return {
+    stepsToCheckout: rb.stepsToCheckout, ctaClarity: rb.ctaClarity, friction: rb.friction, qualityScore: rb.score,
+    ctaJustification:`Nota ${rb.ctaClarity}/5 — Clareza do CTA ${ln('cta')}: ${rb.crit.cta.note}. Resumo da conta: ${rb.ctaClarity>=4?'CTA direto e visível.':'CTA pouco evidente para o tipo de canal.'}`,
+    frictionJustification:`Nota ${rb.friction}/5 — Baixo atrito ${ln('friction')}: ${rb.crit.friction.note}. Diretividade ${ln('direct')} (${rb.crit.direct.note}). Resumo da conta: ${rb.friction<=2?'jornada fluida.':'jornada com fricção relevante.'}`,
+    qualityJustification:`Score ${rb.score}/100 pela régua — Preço ${ln('price')} (${rb.crit.price.note}); CTA ${ln('cta')}; Atrito ${ln('friction')}; Diretividade ${ln('direct')} (${rb.crit.direct.note}); Confiança ${ln('trust')} (${rb.crit.trust.note}); Disponibilidade ${ln('avail')} (${rb.crit.avail.note}). Resumo da conta: ${scoreBand(rb.score)}.`,
+    _local:true
+  };
+}
+
+/* ─── SCORE COHERENCE & BREAKDOWN ───────────────────────────── */
+// Ancora a nota da IA à régua: desvio > 25 pts é puxado de volta p/ a régua
+function validateScore(r, rb){
+  if (!r || r.qualityScore == null) return r;
+  if (r._local || !rb) return r;
+  const diff = Number(r.qualityScore) - rb.score;
+  if (Math.abs(diff) > 25) return { ...r, qualityScore: Math.round(rb.score + Math.sign(diff)*25), _anchored:true };
   return r;
 }
 
-// Decompõe o score nas métricas da jornada para exibição no card
-function healthBreakdown(r) {
-  if (!r || r.qualityScore == null) return null;
-  const friction = Number(r.friction) || 3, cta = Number(r.ctaClarity) || 3, steps = Number(r.stepsToCheckout) || 3;
-  const rows = [];
-  const fp = Math.max(0, (friction - 1)) * 10;
-  if (fp > 0) rows.push({ label: 'Atrito ' + friction + '/5', val: -fp, cls: 'neg' });
-  const cp = (cta - 3) * 3;
-  if (cp !== 0) rows.push({ label: 'CTA ' + cta + '/5', val: cp, cls: cp > 0 ? 'pos' : 'neg' });
-  const sp = Math.max(0, (steps - 4)) * 4;
-  if (sp > 0) rows.push({ label: steps + ' passos', val: -sp, cls: 'neg' });
-  const derived = Math.max(15, Math.min(100, 100 - fp + cp - sp));
-  return { rows, derived, aiScore: r.qualityScore, diff: r.qualityScore - derived };
-}
-
-// Gera HTML do painel de breakdown (sem template literal aninhado)
-function makeBdHTML(r) {
-  const bd = healthBreakdown(r);
-  if (!bd) return '';
-  var rowsHtml = bd.rows.map(function(row) {
-    return '<div class="sb-row"><span class="sb-lbl">' + row.label + '</span><span class="sb-val ' + row.cls + '">' + (row.val > 0 ? '+' : '') + row.val + '</span></div>';
+// Painel do score: percorre a régua mostrando os pontos ganhos por critério
+function makeBdHTML(r){
+  if (!r || !r.criteria || !r.criteria.length) return '';
+  const rows = r.criteria.map(function(c){
+    const cls = c.earned >= c.max*0.6 ? 'pos' : c.earned <= c.max*0.3 ? 'neg' : 'neu';
+    return '<div class="sb-row"><span class="sb-lbl">'+esc(c.label)+
+      '<span class="sb-note">'+esc(c.note)+'</span></span>'+
+      '<span class="sb-val '+cls+'">'+c.earned+'/'+c.max+'</span></div>';
   }).join('');
-  var adjHtml = Math.abs(bd.diff) > 3
-    ? '<div class="sb-row"><span class="sb-lbl">Ajuste IA</span><span class="sb-val ' + (bd.diff > 0 ? 'pos' : 'neg') + '">' + (bd.diff > 0 ? '+' : '') + Math.round(bd.diff) + '</span></div>'
+  const total = r.rubricScore!=null ? r.rubricScore : r.criteria.reduce(function(s,c){return s+c.earned;},0);
+  const fin = r.qualityScore!=null ? Number(r.qualityScore) : total;
+  const adj = Math.abs(fin-total) > 2
+    ? '<div class="sb-row"><span class="sb-lbl">Ajuste da IA sobre a régua</span><span class="sb-val neu">'+(fin>total?'+':'')+(fin-total)+'</span></div>'
     : '';
-  return '<div class="score-bd">' +
-    '<div class="sb-row"><span class="sb-lbl">Base</span><span class="sb-val">100</span></div>' +
-    rowsHtml +
-    '<div class="sb-sep"></div>' +
-    '<div class="sb-row"><span class="sb-lbl">Estimativa métrica</span><span class="sb-val">' + bd.derived + '</span></div>' +
-    adjHtml +
-    '<div class="sb-sep"></div>' +
-    '<div class="sb-row sb-final"><span class="sb-lbl">Score final</span><span class="sb-val">' + bd.aiScore + '/100</span></div>' +
-    '</div>';
+  return '<div class="score-bd"><div class="sb-cap">Régua de pontuação · 100 pts</div>'+rows+
+    '<div class="sb-sep"></div>'+
+    '<div class="sb-row"><span class="sb-lbl">Soma da régua</span><span class="sb-val">'+total+'</span></div>'+adj+
+    '<div class="sb-sep"></div>'+
+    '<div class="sb-row sb-final"><span class="sb-lbl">Score final · '+esc(scoreBand(fin))+'</span><span class="sb-val">'+fin+'/100</span></div></div>';
 }
 
 /* ─── 11. RENDER ─────────────────────────────────────────────── */
+function renderRubricLegend(){
+  const items = RUBRIC.map(r =>
+    '<div class="rl-item"><div class="rl-h"><span>'+esc(r.label)+'</span><span class="rl-pts">'+r.max+' pts</span></div>'+
+    '<div class="rl-d">'+esc(r.desc)+'</div></div>').join('');
+  el('rubricLegend').innerHTML = items +
+    '<div class="rl-bands"><b>Bandas:</b> 80+ excelência · 65–79 boa · 50–64 mediana · 35–49 fraca · &lt;35 crítica.<br>'+
+    'A <b>diretividade do canal</b> separa venda direta (Direto/Combo) de operadoras, agregadores e lojas de app — '+
+    'por isso canais do mesmo produto recebem notas diferentes mesmo sem preço ao vivo.</div>';
+}
 const statusOf = r => !r ? 'base' : (r.status || 'base');
 const iconOf  = s => s==='ok'?'✓':s==='error'?'✗':s==='warn'?'⊘':'◷';
 const colorOf = s => s==='ok'?'var(--ok)':s==='error'?'var(--er)':s==='warn'?'var(--wa)':'var(--tx3)';
@@ -652,23 +763,31 @@ const App = {
   async _quality(c){
     const prev=STATE.results[c.id]||{};
     if (c.blocked){
-      STATE.results[c.id]={ ...prev, status:'warn', qualityScore:null,
-        qualityJustification:`Canal com venda bloqueada: ${c.baseline||'sem oferta ativa neste canal'}.`,
+      const rbB=scoreJourney(c,{fetched:false});
+      STATE.results[c.id]={ ...prev, status:'warn', qualityScore:rbB.score, criteria:rbB.criteria, rubricScore:rbB.score,
+        stepsToCheckout:rbB.stepsToCheckout, ctaClarity:rbB.ctaClarity, friction:rbB.friction, _local:true, provider:null,
+        ctaJustification:`Nota ${rbB.ctaClarity}/5 — canal bloqueado; CTA inacessível ao consumidor.`,
+        frictionJustification:`Nota ${rbB.friction}/5 — venda bloqueada neste canal, jornada interrompida.`,
+        qualityJustification:`Score ${rbB.score}/100 pela régua — Disponibilidade 0/10 (venda bloqueada: ${c.baseline||'sem oferta ativa'}). Demais critérios refletem o tipo de canal. Resumo da conta: ${scoreBand(rbB.score)} por bloqueio.`,
         source:`bloqueado · ${stamp()}` };
-      LOG.add(`⊘ ${c.name}: bloqueado, sem avaliação`,'wa'); saveResults(); return;
+      LOG.add(`⊘ ${c.name}: bloqueado · score ${rbB.score}/100`,'wa'); saveResults(); return;
     }
     const offer=prev.primaryPrice||c.baseline||'n/d';
-    const barriers=prev.journeyBarriers||[];
     const col=STATE.pageCache[c.url]||(STATE.pageCache[c.url]=await fetchPage(c.url));
     const clean=col.ok?cleanHTML(col.html):''; const prices=col.ok?extractPrices(col.html):[];
-    const out=await smartCall('quality', promptQuality(c,clean,offer,barriers), CFG.TOKENS.quality, c.name+' [qualidade]');
-    let res=(out?.res && out.res.qualityScore!=null) ? out.res : localQuality(clean,prices);
-    res=validateScore(res);
+    // Sinais da página + barreiras já achadas na varredura de ofertas → alimentam a régua
+    const sig=pageSignals(c,col,prices);
+    if (prev.journeyBarriers && prev.journeyBarriers.length) sig.barriers=[...new Set([...sig.barriers,...prev.journeyBarriers])];
+    const rb=scoreJourney(c,sig);                              // régua determinística (sempre diferencia)
+    const out=await smartCall('quality', promptQuality(c,clean,offer,sig.barriers), CFG.TOKENS.quality, c.name+' [qualidade]');
+    let res=(out?.res && out.res.qualityScore!=null) ? out.res : rubricToResult(rb);
+    res=validateScore(res, rb);                                // ancora a nota da IA à régua
     STATE.results[c.id]={ ...prev, stepsToCheckout:res.stepsToCheckout, ctaClarity:res.ctaClarity, friction:res.friction,
       qualityScore:res.qualityScore, ctaJustification:res.ctaJustification, frictionJustification:res.frictionJustification,
-      qualityJustification:res.qualityJustification, _local:res._local||false,
+      qualityJustification:res.qualityJustification, criteria:rb.criteria, rubricScore:rb.score,
+      _local:res._local||false, _anchored:res._anchored||false,
       provider:out?.provider||prev.provider||null, status:prev.status||'ok' };
-    LOG.add(`★ ${c.name}: health ${res.qualityScore}/100 ${res._local?'(local)':'via '+(out?.provider||'IA')}`,'ok');
+    LOG.add(`★ ${c.name}: health ${res.qualityScore}/100 (régua ${rb.score}) ${res._local?'(régua)':'via '+(out?.provider||'IA')}`,'ok');
     saveResults();
   }
 };
@@ -679,6 +798,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const stamp = () => new Date().toLocaleString('pt-BR');
 
 renderAll();
+renderRubricLegend();
 // Atualiza contadores de cooldown nos chips a cada segundo
 setInterval(function(){ if (Object.values(PROV).some(function(p){ return p.cd > Date.now(); })) renderChips(); }, 1000);
 UI.status('Pronto.', CATALOG[STATE.product].channels.filter(c=>!c.skip).length+' canais · clique em 🧪 Testar APIs primeiro', 'ok');
