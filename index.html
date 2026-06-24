@@ -252,6 +252,7 @@ const LOG = {
   show(){ el('log').classList.add('show'); }
 };
 const el = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
 /* ─── 6. HTTP & PROXIES ──────────────────────────────────────── */
 async function timedFetch(url, ms){
@@ -443,7 +444,7 @@ function localQuality(clean, prices){
 // Garante que qualityScore não desvie >35 pts do score derivado das próprias métricas
 function validateScore(r) {
   if (!r || r.qualityScore == null || r._local) return r;
-  const friction = r.friction || 3, cta = r.ctaClarity || 3, steps = r.stepsToCheckout || 3;
+  const friction = Number(r.friction) || 3, cta = Number(r.ctaClarity) || 3, steps = Number(r.stepsToCheckout) || 3;
   const derived = Math.max(15, Math.min(100,
     100 - Math.max(0, (friction - 1)) * 10 + (cta - 3) * 3 - Math.max(0, (steps - 4)) * 4
   ));
@@ -455,7 +456,7 @@ function validateScore(r) {
 // Decompõe o score nas métricas da jornada para exibição no card
 function healthBreakdown(r) {
   if (!r || r.qualityScore == null) return null;
-  const friction = r.friction || 3, cta = r.ctaClarity || 3, steps = r.stepsToCheckout || 3;
+  const friction = Number(r.friction) || 3, cta = Number(r.ctaClarity) || 3, steps = Number(r.stepsToCheckout) || 3;
   const rows = [];
   const fp = Math.max(0, (friction - 1)) * 10;
   if (fp > 0) rows.push({ label: 'Atrito ' + friction + '/5', val: -fp, cls: 'neg' });
@@ -531,7 +532,7 @@ function renderChannels(){
     const busy = STATE.scanning[c.id];
     const rightPills =
       (busy ? `<span class="pill busy"><span class="spin"></span>${busy}</span>` : '') +
-      (!busy && price ? `<span class="pill ${isBase?'base':'price'}">${price}</span>` : '') +
+      (!busy && price ? `<span class="pill ${isBase?'base':'price'}">${esc(price)}</span>` : '') +
       (!busy && r?.qualityScore!=null ? `<span class="pill health">◈ ${r.qualityScore}</span>` : '') +
       (!busy && r?.provider ? `<span class="pill ai">${r.provider}</span>` : '');
     return `<div class="card"><details data-id="${c.id}"${open.has(c.id)?' open':''}>
@@ -543,18 +544,18 @@ function renderChannels(){
       </summary>
       <div class="cbody">
         <div class="grid">
-          <div class="it"><div class="k">Oferta principal</div><div class="v">${r?.primaryPrice||(c.baseline||'—')}</div></div>
-          <div class="it"><div class="k">CTA</div><div class="v">${r?.cta||'—'}</div></div>
+          <div class="it"><div class="k">Oferta principal</div><div class="v">${esc(r?.primaryPrice||(c.baseline||'—'))}</div></div>
+          <div class="it"><div class="k">CTA</div><div class="v">${esc(r?.cta||'—')}</div></div>
           <div class="it"><div class="k">Passos checkout</div><div class="v">${r?.stepsToCheckout||'—'}</div></div>
-          <div class="it"><div class="k">Fonte</div><div class="v" style="font-size:11px">${r?.source||'baseline (não varrido)'}</div></div>
+          <div class="it"><div class="k">Fonte</div><div class="v" style="font-size:11px">${esc(r?.source||'baseline (não varrido)')}</div></div>
         </div>
-        ${r?.plans?.length?`<div class="it full" style="margin-bottom:14px"><div class="k">Planos</div><div class="v">${r.plans.map(pl=>'• '+pl.name+': '+pl.price).join('\n')}</div></div>`:''}
-        ${r?.promotions?.length?`<div class="it full" style="margin-bottom:14px"><div class="k">Promoções</div><div class="v">${r.promotions.join('\n')}</div></div>`:''}
+        ${r?.plans?.length?`<div class="it full" style="margin-bottom:14px"><div class="k">Planos</div><div class="v">${r.plans.map(pl=>'• '+esc(pl.name)+': '+esc(pl.price)).join('\n')}</div></div>`:''}
+        ${r?.promotions?.length?`<div class="it full" style="margin-bottom:14px"><div class="k">Promoções</div><div class="v">${r.promotions.map(esc).join('\n')}</div></div>`:''}
         <div class="it full"><div class="k">Diagnóstico aprofundado da jornada</div>
         ${r?.qualityJustification?`<div class="jstack">
-          <div class="jblock cta"><div class="jhead"><span class="jtitle">🎯 Clareza do CTA</span><span class="jscore">${r.ctaClarity??'—'}/5</span></div><div class="jtext">${r.ctaJustification||'—'}</div></div>
-          <div class="jblock fri"><div class="jhead"><span class="jtitle">🧭 Atrito</span><span class="jscore">${r.friction??'—'}/5</span></div><div class="jtext">${r.frictionJustification||'—'}</div></div>
-          <div class="jblock qua"><div class="jhead"><span class="jtitle">⭐ Health${r._local?' (heurística)':r.provider?(' · '+r.provider):''}</span><span class="jscore">${r.qualityScore??'—'}/100</span></div><div class="jtext">${r.qualityJustification}</div>${makeBdHTML(r)}</div>
+          <div class="jblock cta"><div class="jhead"><span class="jtitle">🎯 Clareza do CTA</span><span class="jscore">${r.ctaClarity??'—'}/5</span></div><div class="jtext">${esc(r.ctaJustification||'—')}</div></div>
+          <div class="jblock fri"><div class="jhead"><span class="jtitle">🧭 Atrito</span><span class="jscore">${r.friction??'—'}/5</span></div><div class="jtext">${esc(r.frictionJustification||'—')}</div></div>
+          <div class="jblock qua"><div class="jhead"><span class="jtitle">⭐ Health${r._local?' (heurística)':r.provider?(' · '+r.provider):''}</span><span class="jscore">${r.qualityScore??'—'}/100</span></div><div class="jtext">${esc(r.qualityJustification)}</div>${makeBdHTML(r)}</div>
         </div>`:`<div class="jtext ph">Aguardando avaliação — clique em ★ Avaliar qualidade ou ⚡ Rodar tudo.</div>`}
         </div>
       </div>
